@@ -53,3 +53,14 @@ Desktop.ini
 
 # Logs
 *.log
+
+# Local checkpoints / scratch
+.tmp/
+*.json.bak
+
+# Local checkpoints / scratch
+.tmp/
+*.json.bak
+
+# IDE-local MCP config (contains bearer tokens)
+.cursor/mcp.json

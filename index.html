@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Code Assistant · 多智能体代码助手</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg-soft: #161a24;
+    --card: #1b2130;
+    --card-hover: #212a3d;
+    --border: #2a3246;
+    --text: #e6e9f0;
+    --text-dim: #9aa4bd;
+    --accent: #5b8cff;
+    --accent-2: #7c5cff;
+    --accent-3: #2dd4bf;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative;
+    padding: 90px 24px 70px;
+    text-align: center;
+    background:
+      radial-gradient(800px 400px at 20% -10%, rgba(91,140,255,.25), transparent 60%),
+      radial-gradient(700px 380px at 85% 0%, rgba(124,92,255,.22), transparent 60%),
+      linear-gradient(180deg, #10131c, var(--bg));
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .hero .badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgba(91,140,255,.08);
+    color: var(--accent);
+    font-size: 13px;
+    letter-spacing: .5px;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 58px);
+    font-weight: 800;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2), var(--accent-3));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+  }
+  .hero .subtitle {
+    margin-top: 14px;
+    font-size: 18px;
+    color: var(--text-dim);
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hero .pipeline {
+    margin-top: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 15px;
+  }
+  .hero .stage {
+    padding: 10px 22px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .hero .stage.planner { color: var(--yellow); }
+  .hero .stage.coder   { color: var(--accent);  border-color: rgba(91,140,255,.5); }
+  .hero .stage.reviewer{ color: var(--green); }
+  .hero .arrow { color: var(--text-dim); font-weight: 700; }
+
+  .status-bar {
+    margin-top: 34px;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(52,211,153,.1);
+    border: 1px solid rgba(52,211,153,.35);
+    color: var(--green);
+    font-size: 14px;
+  }
+  .status-bar .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+    animation: pulse 1.8s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .5; transform: scale(.8); }
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 60px 0; border-bottom: 1px solid var(--border); }
+  section h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  section h2::before {
+    content: "";
+    width: 6px; height: 24px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  }
+  .sec-sub { color: var(--text-dim); margin-bottom: 30px; font-size: 15px; }
+
+  .grid { display: grid; gap: 18px; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    background: var(--card-hover);
+    border-color: rgba(91,140,255,.4);
+  }
+  .card .icon { font-size: 26px; margin-bottom: 12px; }
+  .card h3 { font-size: 17px; margin-bottom: 8px; }
+  .card p { color: var(--text-dim); font-size: 14px; }
+
+  /* ---------- Architecture ---------- */
+  .arch {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+  }
+  .arch .node {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 18px 22px;
+  }
+  .arch .node .name { font-family: var(--mono); font-weight: 700; font-size: 16px; }
+  .arch .node .desc { color: var(--text-dim); font-size: 14px; margin-top: 4px; }
+  .arch .connector {
+    text-align: center;
+    color: var(--accent);
+    font-weight: 700;
+    padding: 6px 0;
+    font-size: 18px;
+  }
+  .arch .node.planner { border-left-color: var(--yellow); }
+  .arch .node.coder   { border-left-color: var(--accent); }
+  .arch .node.reviewer{ border-left-color: var(--green); }
+
+  /* ---------- Code blocks ---------- */
+  pre {
+    background: #0b0e15;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #c9d4f0;
+  }
+  pre .c { color: #5a6478; }          /* comment */
+  pre .k { color: #7c9cff; font-weight:600; } /* keyword */
+  pre .s { color: #7ee0b6; }          /* string */
+  pre .v { color: #ffb86c; }          /* variable/param */
+
+  /* ---------- Tree ---------- */
+  .tree {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    background: #0b0e15;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    color: #c9d4f0;
+    line-height: 1.75;
+  }
+  .tree .dir { color: var(--accent-3); }
+  .tree .dim { color: #5a6478; }
+
+  /* ---------- Tech chips ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    padding: 7px 16px;
+    border-radius: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text);
+    transition: all .15s ease;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+
+  /* ---------- Table ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-dim); font-weight: 600; background: var(--bg-soft); }
+  td code, .inline-code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: rgba(91,140,255,.1);
+    color: var(--accent);
+    padding: 2px 7px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  footer {
+    text-align: center;
+    padding: 36px 20px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  footer .repo { font-family: var(--mono); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ======================= HERO ======================= -->
+<header class="hero">
+  <span class="badge">🚀 开发中 · dev 分支</span>
+  <h1>Code Assistant</h1>
+  <p class="subtitle">
+    基于<span class="inline-code">LangGraph</span>多智能体协作架构的代码助手，
+    通过规划 / 编码 / 审查三个角色分工协作，辅助开发者完成编码、调试、重构等日常开发工作。
+  </p>
+
+  <div class="pipeline">
+    <span class="stage planner">planner</span>
+    <span class="arrow">→</span>
+    <span class="stage coder">coder</span>
+    <span class="arrow">→</span>
+    <span class="stage reviewer">reviewer</span>
+  </div>
+
+  <div class="status-bar">
+    <span class="dot"></span> 流水线骨架已打通 · 工具调用与编码执行落在 coder
+  </div>
+</header>
+
+<!-- ======================= OVERVIEW ======================= -->
+<section id="overview">
+  <div class="wrap">
+    <h2>项目概览</h2>
+    <p class="sec-sub">多智能体协作 · 为代码开发者服务</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="icon">🧠</div>
+        <h3>多智能体协作</h3>
+        <p>planner → coder → reviewer 三节点流水线，各角色职责分离，通过共享 AgentState 协同。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔧</div>
+        <h3>工具驱动</h3>
+        <p>coder 具备文件读写、PowerShell / Browser / Docker MCP、RAG 检索与网页搜索等能力。</p>
+      </div>
+      <div class="card">
+        <div class="icon">📚</div>
+        <h3>本地知识库</h3>
+        <p>基于 Milvus 的 RAG 检索，索引仓库代码（ca_code）与知识文档（ca_docs）。</p>
+      </div>
+      <div class="card">
+        <div class="icon">💾</div>
+        <h3>会话记忆</h3>
+        <p>支持 MongoDB / Redis / File 三种 checkpointer 后端，可插拔切换。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🌐</div>
+        <h3>MCP 生态</h3>
+        <p>通过 stdio MCP 协议接入 PowerShell、浏览器（百度搜索）、Docker/Nginx 部署工具。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧩</div>
+        <h3>模型封装</h3>
+        <p>基于 DeepSeek 封装 LLM，RAG 嵌入使用 OpenAI text-embedding-3-small。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= ARCHITECTURE ======================= -->
+<section id="architecture">
+  <div class="wrap">
+    <h2>架构设计</h2>
+    <p class="sec-sub">LangGraph StateGraph 运行时 · 共享 AgentState 跨节点传递</p>
+    <div class="arch">
+      <div class="node planner">
+        <div class="name">planner · 规划节点</div>
+        <div class="desc">当前为占位实现，仅写入 scratchpad 规划草稿，后续承接任务拆解与执行计划。</div>
+      </div>
+      <div class="connector">▼</div>
+      <div class="node coder">
+        <div class="name">coder · 编码节点（核心）</div>
+        <div class="desc">基于 create_agent 的工具型智能体，接入文件、PowerShell、浏览器、Docker、RAG 等工具，负责实际工具调用与编码执行。</div>
+      </div>
+      <div class="connector">▼</div>
+      <div class="node reviewer">
+        <div class="name">reviewer · 审查节点</div>
+        <div class="desc">当前为占位实现，后续承担代码审查、质量把关与反馈循环。</div>
+      </div>
+    </div>
+
+    <h2 style="margin-top:56px">目录结构</h2>
+    <p class="sec-sub">模块化组织，职责清晰</p>
+    <div class="tree">
+<pre class="tree" style="background:none;border:none;padding:0"><span class="dir">app/agent/</span>
+  <span class="dir">state.py</span>       # 共享 AgentState（messages + scratchpad）
+  <span class="dir">graph.py</span>       # START → planner → coder → reviewer → END
+  <span class="dir">roles/</span>        # planner / coder / reviewer 三角色节点
+  <span class="dir">tools/</span>        # 工具客户端（file / powershell / brower / docker / rag）
+  <span class="dir">rag/</span>          # Milvus RAG（config / embeddings / indexer / retriever / store）
+  <span class="dir">mcp/</span>          # MCP 服务端（powershell / brower / docker）
+  <span class="dir">model/</span>        # LLM 封装（deepseek）
+  <span class="dir">prompts/</span>      # 共享 prompt
+  <span class="dir">runtime/</span>      # 流式打印等运行时辅助
+  <span class="dir">entrypoints/</span> # chat_mongodb / chat_redis / chat_file / index_rag
+<span class="dir">knowledge/</span>       # 外部知识文档（索引到 ca_docs）
+<span class="dir">main.py</span>          # 统一启动入口（--backend 切换后端）</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= TOOLS ======================= -->
+<section id="tools">
+  <div class="wrap">
+    <h2>智能体工具集</h2>
+    <p class="sec-sub">coder 节点可调用的工具一览</p>
+    <table>
+      <thead>
+        <tr><th>工具组</th><th>能力</th><th>实现</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>file_tools</code></td>
+          <td>文件读写、目录浏览、复制移动删除等（FileManagementToolkit）</td>
+          <td>tools/file_tools.py</td>
+        </tr>
+        <tr>
+          <td><code>powershell_tools</code></td>
+          <td>窗口级 PowerShell：打开/关闭窗口、发脚本、读屏缓冲、按 run_id 取结果</td>
+          <td>tools/powershell_tools.py</td>
+        </tr>
+        <tr>
+          <td><code>brower_tools</code></td>
+          <td>浏览器检索：百度搜索（search_in_baidu）</td>
+          <td>tools/brower_tools.py</td>
+        </tr>
+        <tr>
+          <td><code>docker_tools</code></td>
+          <td>Nginx 部署：docker cp 文件/目录、chmod 站点权限</td>
+          <td>tools/docker_tools.py</td>
+        </tr>
+        <tr>
+          <td><code>rag_tools</code></td>
+          <td>Milvus RAG 检索：rag_search(query, source=codebase|docs|both)</td>
+          <td>tools/rag_tools.py</td>
+        </tr>
+        <tr>
+          <td><code>TavilySearch</code></td>
+          <td>网络搜索（TAVILY_API_KEY）</td>
+          <td>entrypoints/chat_mongodb.py</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ======================= TECH STACK ======================= -->
+<section id="stack">
+  <div class="wrap">
+    <h2>技术栈</h2>
+    <p class="sec-sub">构建多智能体代码助手的关键组件</p>
+    <div class="chips">
+      <span class="chip">Python</span>
+      <span class="chip">LangGraph</span>
+      <span class="chip">LangChain</span>
+      <span class="chip">LangChain MCP Adapters</span>
+      <span class="chip">DeepSeek (deepseek-v4-flash)</span>
+      <span class="chip">OpenAI Embeddings</span>
+      <span class="chip">Milvus 2.6.7</span>
+      <span class="chip">MongoDB</span>
+      <span class="chip">Redis</span>
+      <span class="chip">MCP (stdio)</span>
+      <span class="chip">PowerShell</span>
+      <span class="chip">Docker</span>
+      <span class="chip">Nginx</span>
+      <span class="chip">Pydantic</span>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= RAG ======================= -->
+<section id="rag">
+  <div class="wrap">
+    <h2>RAG 检索（Milvus）</h2>
+    <p class="sec-sub">本地向量库 · 代码 + 知识文档双集合</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="icon">🗂️</div>
+        <h3>ca_code</h3>
+        <p>仓库代码切块索引，供智能体在编码时检索相关源码与 API。</p>
+      </div>
+      <div class="card">
+        <div class="icon">📄</div>
+        <h3>ca_docs</h3>
+        <p>knowledge/ 目录下的设计文档与笔记，索引后可被 rag_search 检索。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧪</div>
+        <h3>嵌入模型</h3>
+        <p>OpenAI text-embedding-3-small（dim 1536），需 OPENAI_API_KEY。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= GET STARTED ======================= -->
+<section id="started">
+  <div class="wrap">
+    <h2>快速开始</h2>
+    <p class="sec-sub">索引知识 → 启动 Agent → 开始对话</p>
+    <pre><span class="c"># 1) 索引知识（建议先 --source docs 冒烟）</span>
+<span class="k">python</span> -m app.agent.entrypoints.index_rag --source docs --drop
+<span class="k">python</span> -m app.agent.entrypoints.index_rag --source codebase
+<span class="k">python</span> -m app.agent.entrypoints.index_rag --source all --drop
+
+<span class="c"># 2) 启动（默认 MongoDB checkpointer）</span>
+<span class="k">python</span> main.py
+<span class="k">python</span> main.py --backend redis
+<span class="k">python</span> main.py --backend file</pre>
+
+    <p class="sec-sub" style="margin-top:28px">环境变量（见 <span class="inline-code">.env.example</span>）</p>
+    <table>
+      <thead><tr><th>变量</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>DEEPSEEK_API_KEY</code> / <code>OPENAI_API_KEY</code></td><td>LLM 与嵌入模型密钥</td></tr>
+        <tr><td><code>MILVUS_URI</code></td><td>Milvus 地址，默认 http://localhost:19530</td></tr>
+        <tr><td><code>EMBEDDING_MODEL</code> / <code>EMBEDDING_DIM</code></td><td>嵌入模型与维度</td></tr>
+        <tr><td><code>RAG_COLLECTION_CODE</code> / <code>RAG_COLLECTION_DOCS</code></td><td>集合名 ca_code / ca_docs</td></tr>
+        <tr><td><code>RAG_CHUNK_SIZE</code> / <code>RAG_CHUNK_OVERLAP</code> / <code>RAG_TOP_K</code></td><td>切块与检索参数</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ======================= STATUS ======================= -->
+<section id="status">
+  <div class="wrap">
+    <h2>开发状态</h2>
+    <p class="sec-sub">当前进度与路线图</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>✅ 已完成</h3>
+        <p>
+          · 多智能体骨架：planner → coder → reviewer<br/>
+          · coder 工具链：文件 / PowerShell / 浏览器 / Docker / RAG / 网络搜索<br/>
+          · Milvus RAG 双集合索引与检索<br/>
+          · MongoDB / Redis / File 三种会话后端<br/>
+          · PowerShell 窗口级 MCP（长生命周期 stdio session）
+        </p>
+      </div>
+      <div class="card">
+        <h3>🚧 待办 / 规划中</h3>
+        <p>
+          · planner 任务拆解与执行计划落地<br/>
+          · reviewer 代码审查与反馈循环<br/>
+          · 前端交互界面 / 可视化调试<br/>
+          · 更完善的 prompt 与工具编排
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>Code Assistant · 多智能体协作代码助手项目</div>
+  <div style="margin-top:6px">仓库：<span class="repo">D:\Jeluc\code_assistant</span> · 分支 dev</div>
+  <div style="margin-top:6px">本页面由 Agent 生成并部署至 Nginx</div>
+</footer>
+
+</body>
+</html>

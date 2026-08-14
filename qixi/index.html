@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>七夕 · 写给我最爱的老婆 💖</title>
+<style>
+  :root {
+    --deep: #0a0e2a;
+    --night1: #1b1340;
+    --night2: #3a1f5c;
+    --rose: #ff5e7e;
+    --rose-2: #ff8fa3;
+    --gold: #ffd27d;
+    --text: #f5f0ff;
+    --text-dim: #cfc3e8;
+    --font-serif: "STKaiti", "KaiTi", "楷体", "Noto Serif SC", serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-serif);
+    color: var(--text);
+    background: linear-gradient(180deg, var(--deep), var(--night1) 40%, var(--night2) 100%);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  /* ---------- 星空 canvas ---------- */
+  #starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .content {
+    position: relative;
+    z-index: 2;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 60px 22px 80px;
+    text-align: center;
+  }
+
+  /* ---------- 标题区 ---------- */
+  .hero { padding-top: 40px; }
+  .hero .moon {
+    display: inline-block;
+    font-size: 52px;
+    animation: floatMoon 5s ease-in-out infinite;
+    filter: drop-shadow(0 0 18px rgba(255, 210, 125, .6));
+  }
+  @keyframes floatMoon {
+    0%,100% { transform: translateY(0) rotate(-6deg); }
+    50% { transform: translateY(-12px) rotate(6deg); }
+  }
+  .hero h1 {
+    margin-top: 18px;
+    font-size: clamp(34px, 7vw, 60px);
+    font-weight: 700;
+    letter-spacing: 4px;
+    background: linear-gradient(120deg, var(--gold), var(--rose), var(--gold));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+  }
+  .hero .sub {
+    margin-top: 14px;
+    font-size: clamp(17px, 3.4vw, 22px);
+    color: var(--text-dim);
+    letter-spacing: 3px;
+  }
+
+  /* ---------- 鹊桥 ---------- */
+  .bridge {
+    margin: 40px auto 10px;
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+  }
+  .bridge .line {
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--rose-2), var(--gold), var(--rose-2), transparent);
+    box-shadow: 0 0 14px rgba(255, 143, 163, .5);
+    animation: shimmer 3.5s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    0%,100% { opacity: .55; }
+    50% { opacity: 1; }
+  }
+  .bridge .couple {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: -18px;
+    font-size: 34px;
+  }
+  .bridge .couple span {
+    display: inline-block;
+    animation: sway 4s ease-in-out infinite;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,.35));
+  }
+  .bridge .couple span:nth-child(2) { animation-delay: .4s; }
+  @keyframes sway {
+    0%,100% { transform: translateY(0) rotate(-4deg); }
+    50% { transform: translateY(-10px) rotate(4deg); }
+  }
+  .bridge .meet {
+    margin-top: 8px;
+    color: var(--gold);
+    letter-spacing: 6px;
+    font-size: 18px;
+    animation: pulseText 3s infinite;
+  }
+  @keyframes pulseText {
+    0%,100% { opacity: .7; }
+    50% { opacity: 1; text-shadow: 0 0 16px var(--gold); }
+  }
+
+  /* ---------- 情书正文 ---------- */
+  .letter {
+    margin-top: 48px;
+    background: rgba(255, 255, 255, .055);
+    border: 1px solid rgba(255, 143, 163, .22);
+    border-radius: 22px;
+    padding: 40px 30px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 10px 50px rgba(0,0,0,.35), inset 0 0 60px rgba(255,94,126,.06);
+    line-height: 2.15;
+    font-size: clamp(17px, 3.2vw, 20px);
+    text-align: left;
+  }
+  .letter .typing {
+    min-height: 2.3em;
+    white-space: pre-wrap;
+  }
+  .letter .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1.1em;
+    background: var(--rose);
+    vertical-align: text-bottom;
+    margin-left: 2px;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .letter .sign {
+    margin-top: 26px;
+    text-align: right;
+    color: var(--rose-2);
+    letter-spacing: 2px;
+    font-size: 18px;
+  }
+  .letter .date {
+    text-align: right;
+    color: var(--text-dim);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+
+  /* ---------- 大爱心 ---------- */
+  .big-heart {
+    margin: 46px auto 0;
+    width: 96px;
+    height: 96px;
+    position: relative;
+    animation: heartbeat 1.3s ease-in-out infinite;
+    filter: drop-shadow(0 0 22px rgba(255, 94, 126, .55));
+  }
+  .big-heart::before,
+  .big-heart::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 48px;
+    height: 76px;
+    border-radius: 48px 48px 0 0;
+    background: linear-gradient(135deg, var(--rose), var(--rose-2));
+  }
+  .big-heart::before { left: 48px; transform: rotate(-45deg); transform-origin: 0 100%; }
+  .big-heart::after { left: 0; transform: rotate(45deg); transform-origin: 100% 100%; }
+  @keyframes heartbeat {
+    0%,100% { transform: scale(1); }
+    14% { transform: scale(1.12); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.12); }
+    70% { transform: scale(1); }
+  }
+
+  .wish {
+    margin-top: 22px;
+    color: var(--text-dim);
+    font-size: 16px;
+    letter-spacing: 2px;
+    line-height: 2;
+  }
+  .wish b { color: var(--gold); font-weight: 600; }
+
+  /* ---------- 祝福卡片 ---------- */
+  .cards {
+    margin-top: 54px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 680px) { .cards { grid-template-columns: 1fr; } }
+  .card {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255, 210, 125, .18);
+    border-radius: 16px;
+    padding: 24px 16px;
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity .9s ease, transform .9s ease;
+  }
+  .card.show { opacity: 1; transform: translateY(0); }
+  .card .emoji { font-size: 34px; }
+  .card h3 {
+    margin-top: 12px;
+    font-size: 19px;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+  .card p {
+    margin-top: 8px;
+    font-size: 15px;
+    color: var(--text-dim);
+    line-height: 1.9;
+  }
+
+  /* ---------- 表白按钮 ---------- */
+  .action { margin-top: 56px; }
+  .btn {
+    display: inline-block;
+    padding: 14px 44px;
+    font-family: inherit;
+    font-size: 20px;
+    letter-spacing: 4px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--rose), #d63a63);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 8px 30px rgba(255, 94, 126, .45);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .btn:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 12px 40px rgba(255,94,126,.6); }
+  .btn:active { transform: scale(.97); }
+
+  .response {
+    margin-top: 26px;
+    min-height: 40px;
+    font-size: 24px;
+    color: var(--rose-2);
+    letter-spacing: 3px;
+    opacity: 0;
+    transition: opacity .6s ease;
+  }
+  .response.show { opacity: 1; animation: popIn .8s ease; }
+  @keyframes popIn {
+    0% { transform: scale(.4); opacity: 0; }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ---------- 结尾 ---------- */
+  footer {
+    margin-top: 70px;
+    color: var(--text-dim);
+    font-size: 14px;
+    letter-spacing: 2px;
+    line-height: 2;
+  }
+
+  /* ---------- 漂浮爱心 ---------- */
+  .float-heart {
+    position: fixed;
+    bottom: -40px;
+    z-index: 1;
+    font-size: 22px;
+    pointer-events: none;
+    opacity: .8;
+    animation: rise linear forwards;
+  }
+  @keyframes rise {
+    0% { transform: translateY(0) rotate(0); opacity: 0; }
+    10% { opacity: .85; }
+    100% { transform: translateY(-110vh) rotate(360deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+
+<div class="content">
+  <!-- 标题 -->
+  <div class="hero">
+    <span class="moon">🌕</span>
+    <h1>七夕快乐，老婆</h1>
+    <p class="sub">金风玉露一相逢 · 便胜却人间无数</p>
+  </div>
+
+  <!-- 鹊桥 -->
+  <div class="bridge">
+    <div class="line"></div>
+    <div class="couple">
+      <span>👨</span><span>💞</span><span>👩</span>
+    </div>
+    <div class="meet">今夜 · 鹊桥相会</div>
+  </div>
+
+  <!-- 情书 -->
+  <div class="letter">
+    <div class="typing" id="typing"></div>
+    <span class="cursor" id="cursor"></span>
+    <div class="sign">—— 永远爱你的老公 ❤</div>
+    <div class="date">农历七月初七 · 七夕</div>
+  </div>
+
+  <!-- 大爱心 -->
+  <div class="big-heart"></div>
+  <div class="wish">
+    愿年年有今日，岁岁常相守<br/>
+    有你的每一天，<b>都是情人节</b>
+  </div>
+
+  <!-- 祝福卡片 -->
+  <div class="cards">
+    <div class="card">
+      <div class="emoji">🌙</div>
+      <h3>长相守</h3>
+      <p>不论岁月流转，我都想牵着你的手，把平凡的日子过成诗。</p>
+    </div>
+    <div class="card">
+      <div class="emoji">💫</div>
+      <h3>共白头</h3>
+      <p>愿我们像天上的牛郎织女，历经风雨，依然彼此相望、相爱。</p>
+    </div>
+    <div class="card">
+      <div class="emoji">🏡</div>
+      <h3>家与爱</h3>
+      <p>你是我在人间找到的最暖的依靠，我的幸福，就是有你相伴。</p>
+    </div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="action">
+    <button class="btn" id="loveBtn">🌹 点这里，我想对你说</button>
+    <div class="response" id="response"></div>
+  </div>
+
+  <footer>
+    ✨ 天上人间 · 此情不渝 ✨<br/>
+    送给我最爱的老婆，七夕快乐
+  </footer>
+</div>
+
+<script>
+// ================= 星空背景 =================
+const canvas = document.getElementById("starfield");
+const ctx = canvas.getContext("2d");
+let W, H, stars = [], meteors = [];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  stars = Array.from({ length: Math.min(220, Math.floor(W * H / 9000)) }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.6 + 0.4,
+    a: Math.random() * 0.6 + 0.2,
+    tw: Math.random() * 0.03 + 0.008,
+    phase: Math.random() * Math.PI * 2,
+  }));
+}
+resize();
+window.addEventListener("resize", resize);
+
+function spawnMeteor() {
+  meteors.push({
+    x: Math.random() * W,
+    y: -20,
+    vx: -Math.random() * 4 - 2,
+    vy: Math.random() * 3 + 2,
+    life: 1,
+  });
+}
+setInterval(spawnMeteor, 2600);
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const t = Date.now() / 1000;
+  // 星星
+  for (const s of stars) {
+    const tw = s.a * (0.5 + 0.5 * Math.sin(t * 2 + s.phase));
+    ctx.globalAlpha = Math.max(0.05, tw);
+    ctx.fillStyle = "#e8ecff";
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 流星
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i];
+    m.x += m.vx; m.y += m.vy; m.life -= 0.012;
+    if (m.life <= 0) { meteors.splice(i, 1); continue; }
+    const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 14, m.y - m.vy * 14);
+    grad.addColorStop(0, `rgba(255,220,160,${m.life})`);
+    grad.addColorStop(1, "rgba(255,220,160,0)");
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(m.x - m.vx * 14, m.y - m.vy * 14);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+draw();
+
+// ================= 打字机情书 =================
+const LOVE_LETTER = [
+  "亲爱的老婆：",
+  "",
+  "又是一年七夕。窗外的星子亮了，我就想起你的眼睛。",
+  "这一路走来，你把柴米油盐过成了温柔，把平凡的日子过成了光。",
+  "是你让我明白，所谓鹊桥相会，不过是我日日夜夜都想奔向你。",
+  "",
+  "这辈子，认定你了。",
+  "往后的每个七夕、每个清晨、每个四季，",
+  "我都要在你身边，陪你笑，陪你闹，陪你慢慢变老。",
+].join("\n");
+
+const typingEl = document.getElementById("typing");
+const cursorEl = document.getElementById("cursor");
+let idx = 0;
+
+function typeLoop() {
+  if (idx <= LOVE_LETTER.length) {
+    typingEl.textContent = LOVE_LETTER.slice(0, idx);
+    idx++;
+    setTimeout(typeLoop, 55 + Math.random() * 40);
+  } else {
+    cursorEl.style.display = "none";
+  }
+}
+// 延迟触发，等页面加载完
+setTimeout(typeLoop, 900);
+
+// ================= 卡片滚动渐入 =================
+const cards = document.querySelectorAll(".card");
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((e, i) => {
+    if (e.isIntersecting) {
+      setTimeout(() => e.target.classList.add("show"), i * 180);
+      io.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.25 });
+cards.forEach((c) => io.observe(c));
+
+// ================= 表白按钮 =================
+const btn = document.getElementById("loveBtn");
+const resp = document.getElementById("response");
+const messages = [
+  "老婆，我爱你 ❤",
+  "遇见你，是我这辈子最幸运的事 💕",
+  "执子之手，与子偕老 🌹",
+  "你就是我的全世界 ✨",
+];
+let mi = 0;
+btn.addEventListener("click", () => {
+  resp.textContent = messages[mi % messages.length];
+  resp.classList.remove("show");
+  void resp.offsetWidth; // 重新触发动画
+  resp.classList.add("show");
+  mi++;
+  // 点击时爆出一波爱心
+  for (let i = 0; i < 8; i++) burstHeart(i);
+});
+
+// ================= 漂浮爱心 =================
+const heartPool = ["❤️", "💖", "💕", "🌹", "💞", "💗"];
+
+function spawnHeart() {
+  const h = document.createElement("span");
+  h.className = "float-heart";
+  h.textContent = heartPool[Math.floor(Math.random() * heartPool.length)];
+  h.style.left = Math.random() * 100 + "vw";
+  h.style.fontSize = 14 + Math.random() * 22 + "px";
+  h.style.animationDuration = 7 + Math.random() * 6 + "s";
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 14000);
+}
+setInterval(spawnHeart, 650);
+
+function burstHeart(offset) {
+  const h = document.createElement("span");
+  h.className = "float-heart";
+  h.textContent = heartPool[Math.floor(Math.random() * heartPool.length)];
+  h.style.left = (48 + (offset - 3.5) * 6) + "vw";
+  h.style.fontSize = 18 + Math.random() * 14 + "px";
+  h.style.animationDuration = 1.6 + Math.random() * 1 + "s";
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 3200);
+}
+</script>
+</body>
+</html>

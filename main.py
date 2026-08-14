@@ -1,16 +1,32 @@
-# This is a sample Python script.
+"""Code Assistant 统一启动入口。
 
-# Press Shift+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+调试时直接运行本文件（或 VS Code / PyCharm 启动 main.py）。
+默认使用 MongoDB checkpointer；可用 --backend 切换。
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Ctrl+F8 to toggle the breakpoint.
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Code Assistant")
+    parser.add_argument(
+        "--backend",
+        choices=("mongodb", "redis", "file"),
+        default="mongodb",
+        help="对话检查点后端（默认 mongodb）",
+    )
+    return parser.parse_args()
 
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
+def main() -> None:
+    args = parse_args()
+    from app.agent.entrypoints.chat import run_agent
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+    asyncio.run(run_agent(args.backend))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,11 +1,10 @@
 ---
 name: powershell-mcp-stdio
 description: >-
-  Fix and implement Windows PowerShell MCP tools over langchain-mcp-adapters
-  stdio: flash-close loops, subprocess result capture, stdin inheritance hangs
-  (e.g. python test.py stuck), Field(examples) schema 400s, and cwd alignment.
-  Use when wiring powershell_mcp_tools / MultiServerMCPClient or debugging
-  open_powershell / run_powershell_script.
+  Windows PowerShell MCP tools over langchain-mcp-adapters stdio: HWND window
+  control (psutil/pyautogui), run_id result files with console Write-Host,
+  AttachConsole screen read, flash-close / Job issues, Field(examples) schema.
+  Use when wiring or debugging powershell_mcp_tools / powershell_mcp_session.
 ---
 
 # PowerShell MCP over stdio
@@ -14,117 +13,108 @@ description: >-
 
 - Session helper: `app/agent/tools/powershell_tools.py` → `powershell_mcp_session`
 - MCP server: `app/agent/mcp/powershell_mcp_tools.py`
+- Graph factory: `app/agent/graph.py` → `build_code_assistant_graph(tools=..., checkpointer=...)`
+- Chat entry: root `main.py` → `app/agent/entrypoints/chat_mongodb.py`（`--backend redis|file` 可切换）
 - Agent entry: wrap the chat loop with `async with powershell_mcp_session()`
 
-## Preferred: run commands via subprocess (return output)
+## Tool surface (window-based)
 
-`run_powershell_script` should **not** rely on pyautogui typing into a window
-if the goal is to return stdout to the Agent. Use `subprocess.run` and return
-captured output directly.
+| Tool | Behavior |
+|------|----------|
+| `list_powershell_windows` | List `window_id`(HWND) / pid / title; prefer `CodeAssistantPS*` titles |
+| `open_powershell` | `CREATE_NEW_CONSOLE` + `-NoExit`; returns `window_id`, `pid`, `cwd` |
+| `close_powershell` | Terminate by HWND / all managed; skip ancestor PIDs |
+| `run_powershell_script` | Activate HWND, paste wrapped script, return `run_id` (do not wait) |
+| `get_script_result` | Poll temp `done`/`out` by `run_id`, then cleanup |
+| `get_powershell_window_content` | `AttachConsole(pid)` + `ReadConsoleOutputCharacterW` |
 
-```python
-completed = subprocess.run(
-    [
-        "powershell.exe",
-        "-NoProfile",
-        "-NoLogo",
-        "-NonInteractive",
-        "-Command",
-        script,
-    ],
-    stdin=subprocess.DEVNULL,  # required — see below
-    capture_output=True,
-    text=True,
-    encoding="utf-8",
-    errors="replace",
-    cwd=cwd or DEFAULT_WORKDIR,
-    timeout=timeout_seconds,
-)
-# return stdout / stderr / returncode
-```
+Default cwd: `app/agent` (parent of `mcp/`). Window title prefix: `CodeAssistantPS`.
 
-Notes:
-- No need to call `open_powershell` first for this path
-- Each call is a fresh process (no lingering `cd` / variables)
-- Default cwd: `app/agent` (`Path(__file__).resolve().parent.parent` from `mcp/`)
+## Persistent stdio session (required)
 
-### Critical: disconnect stdin under MCP stdio
-
-MCP server stdio is a pipe. Child processes inherit it. Commands like
-`python test.py` may **block forever** reading stdin.
-
-**Always** pass `stdin=subprocess.DEVNULL` when spawning from an MCP stdio server.
-
-Symptom: tool call hangs; orphan `python.exe test.py` appears in process list;
-killing the agent leaves those children behind. Checkpoint may later 400 with
-incomplete `tool_calls` history — use a fresh `thread_id`.
-
-## Persistent stdio session (still recommended)
-
-`client.get_tools()` starts a **new MCP process per tool call**. That:
-
-- Restarts MCP on every call (slower)
-- Kills children of the MCP process when the call ends (breaks `open_powershell`)
-
-Keep one session for the whole Agent run:
+`client.get_tools()` starts a **new MCP process per tool call**. That drops
+in-memory `_managed` / `_runs` and can kill console children via the Job object.
 
 ```python
-@asynccontextmanager
-async def powershell_mcp_session():
-    client = MultiServerMCPClient(
-        {
-            "powershell_tools": {
-                "transport": "stdio",
-                "command": sys.executable,
-                "args": [path_to_powershell_mcp_tools_py],
-            }
-        }
+async with powershell_mcp_session() as powershell_tools:
+    agent = build_code_assistant_graph(
+        tools=file_tools + powershell_tools,
+        checkpointer=memory,
     )
-    async with client.session("powershell_tools") as session:
-        yield await load_mcp_tools(session)
 ```
 
-Required for `open_powershell` / `_managed_pids`. Still useful even when only
-using subprocess `run_powershell_script` (avoids process churn).
-
-## Optional: interactive window (`open_powershell`)
+## Opening an interactive window
 
 ```python
 proc = subprocess.Popen(
     ["powershell.exe", "-NoExit", "-NoLogo", "-NoProfile", "-Command", title_cmd],
-    cwd=cwd or DEFAULT_WORKDIR,
+    cwd=DEFAULT_WORKDIR,
     creationflags=subprocess.CREATE_NEW_CONSOLE,
     # do NOT redirect stdin/stdout/stderr to DEVNULL — window will flash-exit
 )
 ```
 
-| Goal | Approach |
-|------|----------|
-| Return command output to Agent | `subprocess.run` + `stdin=DEVNULL` |
-| Visible interactive console | `CREATE_NEW_CONSOLE` + `-NoExit`, no DEVNULL |
-| Both | Separate tools; do not mix pyautogui capture as the primary path |
+Resolve HWND by **unique window title** (not `GetWindowThreadProcessId == pid`).
+On modern Windows the visible console HWND often belongs to `conhost.exe`.
 
-## Other root causes
+## Script send + result capture
 
-1. **`Field(examples=...)` as a string** → must be a list (`examples=["Get-Location"]`) or API 400  
-2. **Wrong default cwd** → align with Agent dir (`app/agent`), not repo root  
-3. **Broken checkpoint** after a hung tool call → bump Mongo/Redis `thread_id`
+pyautogui cannot read stdout. Flow:
 
-## Debug checklist
+1. Write user script + wrapper `.ps1`
+2. Paste `& 'wrap.ps1'` into the window and press Enter
+3. Wrapper captures output, **prints it to the console**, writes `out` + `done`
+4. Agent calls `get_script_result(run_id)` to read the file
 
-- [ ] `run_powershell_script` uses `subprocess` + `stdin=DEVNULL` + `capture_output`
-- [ ] Tools loaded via `client.session` + `load_mcp_tools(session)` for the Agent lifetime
-- [ ] `open_powershell` uses `CREATE_NEW_CONSOLE` + `-NoExit` and **no** DEVNULL redirects
-- [ ] `Field(examples=...)` values are lists
-- [ ] Default cwd is `app/agent`
-- [ ] Fresh `thread_id` if checkpoint has incomplete tool_call history
+### Wrapper must both display and capture
+
+```powershell
+$width = [Math]::Max(80, $Host.UI.RawUI.BufferSize.Width - 1)
+$result = & { . $userScript } *>&1 | Out-String -Width $width
+# Trim trailing spaces per line — Out-String with huge Width pads lines and
+# causes the console to wrap into many apparent blank lines
+$result = (($result -split "`r?`n") | ForEach-Object { $_.TrimEnd() }) -join [Environment]::NewLine
+Write-Host $result   # show in the interactive window
+# then WriteAllText out/done for get_script_result
+```
+
+Do **not** use `Out-String -Width 4096` (or similarly huge widths).
+
+## Reading window content
+
+ctypes: `FreeConsole` → `AttachConsole(managed_powershell_pid)` →
+`GetConsoleScreenBufferInfo` → `ReadConsoleOutputCharacterW` → `FreeConsole`.
+
+Use the **PowerShell process PID** stored in `_managed`, not conhost’s PID.
+
+## Schema
+
+```python
+# BAD
+Field(description="...", examples="Get-Location")
+
+# GOOD
+Field(description="...", examples=["Get-Location"])
+```
+
+## Pitfalls checklist
+
+- [ ] Session kept open via `powershell_mcp_session()` for the whole Agent run
+- [ ] Open: `CREATE_NEW_CONSOLE` + `-NoExit`, no DEVNULL redirects
+- [ ] HWND looked up by title; list filters avoid matching unrelated apps
+- [ ] `run_powershell_script` returns `run_id`; output via `get_script_result`
+- [ ] Wrapper uses `Write-Host` so the window shows results
+- [ ] Wrapper uses console-width `Out-String` + `TrimEnd` (no blank-line spam)
+- [ ] `Field(examples=...)` is always a list
+- [ ] Fresh Mongo/Redis `thread_id` after hung/incomplete tool_call checkpoints
 
 ## Verify quickly
 
 ```text
-1. Via MCP session: run_powershell_script("python test.py")
-   → exits quickly, stdout contains expected print (e.g. hello powershell)
-2. Without stdin=DEVNULL under MCP stdio → often hangs (regression)
-3. open_powershell (optional) → PID stays alive across later tool calls
-   only if powershell_mcp_session stays open
+1. open_powershell → window_id + pid
+2. run_powershell_script("Get-ChildItem | Format-Table Name -AutoSize") → run_id
+3. Window shows compact listing (no huge blank gaps between rows)
+4. get_script_result(run_id) → same listing text
+5. get_powershell_window_content(window_id) → includes that listing
+6. close_powershell(window_id)
 ```
